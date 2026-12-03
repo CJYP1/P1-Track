@@ -808,7 +808,14 @@ class Component extends DCLogic {
     return n;
   }
   /* Keep unticked in the register for this level = not drawn on this level's map (other levels unaffected). */
-  _colDropped(lv,id){const D=this._elemDrop?this._elemDrop():{},ck=this._colKey(id);return Object.keys(D).some(k=>{const q=k.split('||');return q[0]===lv&&q[q.length-1]==='col'&&(D[k]||[]).some(x=>this._colKey(x)===ck);});}
+  /* A column is dropped only when it is dropped in the zone it now belongs to.  An untick left on the
+     zone it was moved out of (WF-1C96: dropped in ZC3.1B, now kept in podium P9-1) no longer hides it. */
+  _colDropped(lv,id){const D=this._elemDrop?this._elemDrop():{},ck=this._colKey(id);
+    const dz=Object.keys(D).filter(k=>{const q=k.split('||');return q[0]===lv&&q[q.length-1]==='col'&&(D[k]||[]).some(x=>this._colKey(x)===ck);}).map(k=>k.split('||')[1]);
+    if(!dz.length)return false;
+    const here=new Set();if(lv==='L1'){const P=this._colPodLabel&&this._colPodLabel(id);if(P)return dz.indexOf('L1|'+P)>=0;}   /* Marine L1 columns belong to their podium P zone */
+    (((this.DATA.levels[lv]||{}).zones)||[]).forEach(z=>{if((z.cols||[]).some(c=>this._colKey(typeof c==='string'?c:c&&c.id)===ck))here.add(String(z.mk||z.lid));});
+    if(!here.size)return true;return dz.some(m=>here.has(m));}
   _colHidden(lv,id){const h=(this._appCfg&&this._appCfg.hideCols&&this._appCfg.hideCols[lv])||[];return h.indexOf(id)>=0;}
   /* Un-hide a column on any level. toggleHideCol only ever works on the level
      being looked at, which is no use from a list that spans all of them. */
