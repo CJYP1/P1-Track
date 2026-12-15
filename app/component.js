@@ -5730,7 +5730,7 @@ class Component extends DCLogic {
      between the two (or between P zones) is kept in elemMove like any other (L1||col||mark → target)
      and re-applied whenever the ledger or the zones are rebuilt. */
   _rgFloorsCell(r){const esc=s=>this.esc(s),O=this.DATA.order||[],ov=this._elemRangeOv()[this._colKey(r.id)],rg=this._linksFloorRange({id:r.id},r.lv),nm=o=>O.find(l=>this._floorOrd(l)===o)||'';
-    const f=ov?ov.f:(rg?nm(rg[0]):''),t=ov?ov.t:(rg?nm(rg[1]):''),sel=(cls,v)=>'<select class="'+cls+'" data-id="'+esc(r.id)+'" style="font:inherit;font-size:12px;padding:2px 4px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:inherit">'+'<option value="">—</option>'+O.map(l=>'<option'+(l===v?' selected':'')+'>'+l+'</option>').join('')+'</select>';
+    const f=ov?ov.f:(rg?nm(rg[0]):''),t=ov?ov.t:(rg?nm(rg[1]):''),UP=Array.from({length:12},(_,i)=>'L'+(i+6)),sel=(cls,v)=>'<select class="'+cls+'" data-id="'+esc(r.id)+'" style="font:inherit;font-size:12px;padding:2px 4px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:inherit">'+'<option value="">—</option>'+(cls==='rgFlT'?O.concat(UP.filter(l=>O.indexOf(l)<0)):O).map(l=>'<option'+(l===v?' selected':'')+'>'+l+'</option>').join('')+'</select>';
     if(!this.rwsIsAdmin())return esc(f&&t?(f+' → '+t):'—');
     return '<span title="From = first level of the wall; To = the level whose underside it reaches (the levels below count it, the To level only shows it)">'+sel('rgFlF',f)+' → '+sel('rgFlT',t)+(ov?' <a href="#" class="rgFlX" data-id="'+esc(r.id)+'" title="Back to the floors from the drawing" style="font-size:11px;color:var(--faint)">↺</a>':'')+'</span>';}
   _l1SubZoneOpts(){const Z=(((this.DATA.levels.L1||{}).zones)||[]).map(z=>z.label||z.mk),S=this._subLabels();return Z.concat(S.filter(x=>Z.indexOf(x)<0));}
@@ -7880,10 +7880,16 @@ class Component extends DCLogic {
      level's zone lists.  The key covers the mark and the source level; the cache is dropped
      whenever the stair/core lists are rebuilt. */
   _linksFloorRange(w,lv){
-    const _ck=(this._shapeLabel(w)||'')+'|'+(lv||'');
+    const _isShape=!!(w&&Array.isArray(w.pts)),_ck=(this._shapeLabel(w)||'')+'|'+(lv||'')+(_isShape?'|s':'');
     this.__rangeCache=this.__rangeCache||{};
     if(Object.prototype.hasOwnProperty.call(this.__rangeCache,_ck))return this.__rangeCache[_ck];
-    const _out=this._linksFloorRangeRaw(w,lv);this.__rangeCache[_ck]=_out;return _out;}
+    let _out=this._linksFloorRangeRaw(w,lv);
+    /* A wall drawn on a level above the floors its mark reaches (a CW5 drawn on L5, where
+       CW5 tops out at L4) is new work on that level: it is counted there, on that level only — never
+       spread over the floors of the same-named wall drawn lower down. */
+    if(_isShape&&_out){const _ov=this._elemRangeOv()[this._colKey(this._lw8Name?this._lw8Name(w.id||''):(w.id||''))],o=this._floorOrd(lv);
+      if(!_ov&&o!=null&&o>_out[1]+1e-6)_out=[o,o+1];}
+    this.__rangeCache[_ck]=_out;return _out;}
   /* Floor range typed in the register for a core / lift / stair mark: {f:'L1', t:'L4'}.  "To" is the level
      whose underside the wall reaches: the levels below it count the work, the "to" level only shows the mark. */
   _elemRangeOv(){const c=this._appCfg=this._appCfg||{};return c.elemRange=c.elemRange||{};}
