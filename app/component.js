@@ -2542,7 +2542,10 @@ class Component extends DCLogic {
      Completed 黑、No date 灰、Critical 红三种状态色。 */
   _castPal(){ return {"Before Apr'26":"#6b4f00","Apr'26":"#8be8b0","May'26":"#14532d","Jun'26":"#8be3ff","Jul'26":"#0047ab","Aug'26":"#d4b5ff","Sep'26":"#6d28d9","Oct'26":"#ffe066","Nov'26":"#006d77","Dec'26":"#afcbff","Jan'27":"#003566","Feb'27":"#ffd166","Mar'27":"#6a1b9a","Apr'27":"#8fe388","May'27":"#005f73"}; }
   _dateToActMonth(iso){ if(!iso)return null; const m=String(iso).match(/^(\d{4})-(\d{2})/); if(!m)return null; return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m[2]-1]+"'"+m[1].slice(2); }
-  _actDateOf(lv,zmk,aid){ return (this._actDate||{})[lv+'||'+zmk+'||'+aid]||{}; }
+  /* Dates pasted from Excel sometimes arrive as serial numbers (46426 = 08/02/2027 on L4 3.4T).  They are
+     read as the date they stand for, so the bar, P date and month split all work. */
+  _xlDate(v){if(v==null||v==='')return v;const s=String(v).trim();if(/^\d{5}(\.\d+)?$/.test(s)){const n=Math.floor(Number(s));if(n>30000&&n<80000){const d=new Date(Date.UTC(1899,11,30)+n*86400000);return d.toISOString().slice(0,10);}}return v;}
+  _actDateOf(lv,zmk,aid){ const d=(this._actDate||{})[lv+'||'+zmk+'||'+aid]||{};if(d&&(/^\d{5}/.test(String(d.start||''))||/^\d{5}/.test(String(d.end||''))))return {...d,start:this._xlDate(d.start),end:this._xlDate(d.end)};return d; }
   /* Delay 数据接口（后续可直接导入）:
      this._appCfg.zoneDelay = {"L1||L1|ZC1":12, "L2||L2|2.1CIS":5}
      正数 = 延误天数，地图显示 −12 days。项目总体已延期，因此不接受“提前/负延误”。 */
