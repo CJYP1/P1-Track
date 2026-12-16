@@ -7884,11 +7884,6 @@ class Component extends DCLogic {
     this.__rangeCache=this.__rangeCache||{};
     if(Object.prototype.hasOwnProperty.call(this.__rangeCache,_ck))return this.__rangeCache[_ck];
     let _out=this._linksFloorRangeRaw(w,lv);
-    /* A wall drawn on a level above the floors its mark reaches (a CW5 drawn on L5, where
-       CW5 tops out at L4) is new work on that level: it is counted there, on that level only — never
-       spread over the floors of the same-named wall drawn lower down. */
-    if(_isShape&&_out){const _ov=this._elemRangeOv()[this._colKey(this._lw8Name?this._lw8Name(w.id||''):(w.id||''))],o=this._floorOrd(lv);
-      if(!_ov&&o!=null&&o>_out[1]+1e-6)_out=[o,o+1];}
     this.__rangeCache[_ck]=_out;return _out;}
   /* Floor range typed in the register for a core / lift / stair mark: {f:'L1', t:'L4'}.  "To" is the level
      whose underside the wall reaches: the levels below it count the work, the "to" level only shows the mark. */
