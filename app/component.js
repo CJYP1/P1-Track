@@ -6959,8 +6959,13 @@ class Component extends DCLogic {
        so a column moved from NB to Marine is filtered, coloured and counted as Marine. */
     const zoneByCol={};L.zones.forEach(z=>(z.cols||[]).forEach(x=>{const id=typeof x==='string'?x:(x&&x.id);if(id)zoneByCol[this._colKey(id)]=z;}));
     if(!_focusOnly&&this.showColumns && this.COLUMNS && this.COLUMNS[this.curLevel] && !(this.colorMode==='castdate'&&!this._castColumnsOn())){   /* Dashboard 可独立开关柱子 */
+      /* A column that stands outside every zone of this level and is in no zone list (L5 carries a copy of
+         L4's columns, and some fall outside the smaller L5 outline) is not on this level: not drawn. */
+      const _listedC=new Set();((L&&L.zones)||[]).forEach(z=>(z.cols||[]).forEach(x=>_listedC.add(this._colKey(typeof x==='string'?x:x&&x.id))));
+      const _podC=this.curLevel==='L1'&&this._l1MaPColSet?this._l1MaPColSet():null;
       this.COLUMNS[this.curLevel].forEach((c,ci)=>{
         const _nid=_nrm(c.id); if(_colSeen.has(_nid))return;
+        {const _k=this._colKey(c.id);if(!_listedC.has(_k)&&!(_podC&&_podC.has(_k))&&!this._colZoneAt(this.curLevel,c,0))return;}
         const _hid=this._colHidden(this.curLevel,c.id)||this._colDropped(this.curLevel,c.id); if(_hid&&!this._hidingCol)return;   // 隐藏的柱: 平时不画; 隐藏模式下淡显以便恢复
         const sy=H-c.y;
         const _podL=(this.curLevel==='L1')?this._colPodLabel(c.id):null;
