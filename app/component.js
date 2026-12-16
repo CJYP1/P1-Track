@@ -376,6 +376,7 @@ class Component extends DCLogic {
     try{this._mergeRenamedWalls();}catch(e){console.error('merge renamed',e);}
     try{this._stripPodiumDupes();}catch(e){console.error('podium dupes',e);}
     try{this._dropOffOutlineCols();}catch(e){console.error('off-outline cols',e);}
+    try{this._dedupeZoneCols();}catch(e){console.error('dedupe zone cols',e);}
     try{this._rehomeOrphanElems();}catch(e){console.error('rehome elems',e);}
     try{this._pctFixTodo();}catch(e){console.error('pct fix',e);}
   }
@@ -386,6 +387,20 @@ class Component extends DCLogic {
   /* L5 carries a copy of L4's column list, but its outline is smaller: a column that stands outside every
      L5 zone is not on L5.  It is taken off the L5 zone lists (map and every count), unless something was
      already recorded for it there. */
+  /* A column listed under two zones of one level (WF-1C98 in 3.4 and 3.4T on L2-L4, WF-1C59 in 3.1T and
+     3.1CIST on L5) was counted twice.  It stays in one zone only: the one that holds its record, else the one
+     it stands in, else the first.  (Marine L1 P-zone columns are a separate ledger and not touched.) */
+  _dedupeZoneCols(){
+    (this.DATA.order||[]).forEach(lv=>{const L=this.DATA.levels[lv];if(!L||!L.zones)return;const by={};
+      L.zones.forEach(z=>(z.cols||[]).forEach(x=>{const id=typeof x==='string'?x:x&&x.id;if(!id)return;const k=this._colKey(id);(by[k]=by[k]||[]);if(by[k].indexOf(z)<0)by[k].push(z);}));
+      const pos={};((this.COLUMNS&&this.COLUMNS[lv])||[]).concat(this.placedCols?this.placedCols(lv):[]).forEach(c=>{if(c&&c.x!=null){const k=this._colKey(c.id);if(!pos[k])pos[k]=c;}});
+      Object.keys(by).forEach(k=>{const zs=by[k];if(zs.length<2)return;
+        const idOf=z=>{const it=(z.cols||[]).find(x=>this._colKey(typeof x==='string'?x:x.id)===k);return typeof it==='string'?it:it.id;};
+        const rank=z=>{const e=this.elem&&this.elem[this.ekey(lv,z,'col',idOf(z))];return e==='done'?3:(e==='wip'?2:(e!=null?1:0));};
+        let keep=null;const best=Math.max(...zs.map(rank));if(best>0)keep=zs.find(z=>rank(z)===best);
+        if(!keep){const at=pos[k]?this._colZoneAt(lv,pos[k],0):null;if(at)keep=zs.find(z=>(z.label||'')===at)||null;}
+        if(!keep)keep=zs[0];
+        zs.forEach(z=>{if(z!==keep)z.cols=(z.cols||[]).filter(x=>this._colKey(typeof x==='string'?x:x.id)!==k);});});});}
   _offOutlineLevels(){return ['L5'];}
   _dropOffOutlineCols(){
     this._offOutlineLevels().forEach(lv=>{const L=this.DATA&&this.DATA.levels[lv];if(!L||!L.zones)return;
