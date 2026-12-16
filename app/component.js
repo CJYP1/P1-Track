@@ -359,7 +359,8 @@ class Component extends DCLogic {
       /* Hand-placed columns belong in the Zone's Column list exactly like mapped ones, so
          they can be ticked off, dated and jumped to from the map. */
       this.placedCols(lv).forEach(c=>{
-        const lab=c.zone||this._colZoneAt(lv,c,6000);if(!lab)return;
+        /* a placed column is always somewhere the user meant: past every zone edge it goes to the nearest zone (fix it in the register) */
+        const lab=c.zone||this._colZoneAt(lv,c,6000)||this._colZoneAt(lv,c,1e9);if(!lab)return;
         const z=zones.find(zz=>zz.label===lab);if(!z)return;
         if(this._colHidden&&this._colHidden(lv,c.id))return;
         z.cols=z.cols||[];
@@ -5441,7 +5442,7 @@ class Component extends DCLogic {
     const k=this._colKey(id),find=L=>((this.COLUMNS&&this.COLUMNS[L])||[]).concat(this.placedCols?this.placedCols(L):[]).find(c=>c&&this._colKey(c.id)===k);
     const src=find(lv);if(!src||src.x==null){this._toast('No map position for '+id+' on '+lv+' — place it on the '+to+' map instead.');return;}
     if(find(to)){this._toast(id+' is already on '+to+'.');return;}
-    const zone=this._colZoneAt(to,src,6000);
+    const zone=this._colZoneAt(to,src,6000)||this._colZoneAt(to,src,1e9);   /* outside every zone of that level: the nearest one, shown in the toast so it can be changed */
     if(!this.rwsIsAdmin()&&!(zone&&this._regZoneOk(to,zone))){this.rwsDeny('Outside your area on '+to+'.');return;}
     this._colAdd=this._colAdd||{};(this._colAdd[to]=this._colAdd[to]||[]).push({id:src.id,x:src.x,y:src.y,sz:src.sz||'',crit:!!src.crit,zone:zone||'',thru:false});
     this.savePlacedCols();this._toast(id+' added to '+to+(zone?' · '+zone:'')+'.');
