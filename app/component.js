@@ -375,6 +375,7 @@ class Component extends DCLogic {
     try{this._applyElemRetype();}catch(e){console.error('elem retype',e);}
     try{this._mergeRenamedWalls();}catch(e){console.error('merge renamed',e);}
     try{this._stripPodiumDupes();}catch(e){console.error('podium dupes',e);}
+    try{this._dropOffOutlineCols();}catch(e){console.error('off-outline cols',e);}
     try{this._rehomeOrphanElems();}catch(e){console.error('rehome elems',e);}
     try{this._pctFixTodo();}catch(e){console.error('pct fix',e);}
   }
@@ -382,6 +383,14 @@ class Component extends DCLogic {
      could still put one into an NB zone too (WF-1C60 in P11 and in M-SLAB 5), so it was counted
      twice.  Take it out of every non-Marine L1 zone; a tick or date saved there is carried to the
      P zone when the P zone's own record is less advanced. */
+  /* L5 carries a copy of L4's column list, but its outline is smaller: a column that stands outside every
+     L5 zone is not on L5.  It is taken off the L5 zone lists (map and every count), unless something was
+     already recorded for it there. */
+  _offOutlineLevels(){return ['L5'];}
+  _dropOffOutlineCols(){
+    this._offOutlineLevels().forEach(lv=>{const L=this.DATA&&this.DATA.levels[lv];if(!L||!L.zones)return;
+      const pos={};((this.COLUMNS&&this.COLUMNS[lv])||[]).concat(this.placedCols?this.placedCols(lv):[]).forEach(c=>{if(c&&c.x!=null){const k=this._colKey(c.id);if(!pos[k])pos[k]=c;}});
+      L.zones.forEach(z=>{if(!Array.isArray(z.cols))return;z.cols=z.cols.filter(x=>{const id=typeof x==='string'?x:x&&x.id,c=pos[this._colKey(id)];if(!c||this._colZoneAt(lv,c,0))return true;const k=this.ekey(lv,z,'col',id);return this.elem&&this.elem[k]!=null&&this.elem[k]!=='todo';});});});}
   _stripPodiumDupes(){
     const own={};Object.keys(this._marineCol||{}).forEach(p=>(this._marineCol[p]||[]).forEach(c=>{const id=typeof c==='string'?c:(c&&c.id);if(id)own[this._colKey(id)]={p,id};}));
     if(!Object.keys(own).length)return;
@@ -7000,7 +7009,7 @@ class Component extends DCLogic {
     if(!_focusOnly&&this.showColumns&&!(this.colorMode==='castdate'&&!this._castColumnsOn())){   // 本地"点击放置"但还没入库的柱子(实心点); 已入库的跳过避免重复
       // 去重: 同 id 跳过; 另外按位置去重 —— 和任一正式柱子重叠(<1400)的一律跳过, 清掉已烤入正式数据后本地残留的重复
       const _nearReal=(x,y)=>_realCol.some(rc=>Math.hypot(rc.x-x,rc.y-y)<1400);
-      this.placedCols(this.curLevel).forEach(c=>{ const _nid=_nrm(c.id); if(_colSeen.has(_nid)||_realIds.has(c.id)||_nearReal(c.x,c.y))return; if((this._colHidden(this.curLevel,c.id)||this._colDropped(this.curLevel,c.id))&&!this._hidingCol)return; const sy=H-c.y;
+      this.placedCols(this.curLevel).forEach(c=>{ const _nid=_nrm(c.id); if(_colSeen.has(_nid)||_realIds.has(c.id)||_nearReal(c.x,c.y))return; if(this._offOutlineLevels().indexOf(this.curLevel)>=0&&!this._colZoneAt(this.curLevel,c,0))return; if((this._colHidden(this.curLevel,c.id)||this._colDropped(this.curLevel,c.id))&&!this._hidingCol)return; const sy=H-c.y;
         const _pc=!!c.crit||!!(this._marineCritSet&&this._marineCritSet.has(_nid));   /* 本地放置柱: 自身 crit 或 marine 表标了 critical → 红 */
         const _pl=(this.curLevel==='L1')?this._colPodLabel(c.id):null,_pz=_pl?{mk:this.curLevel+'|'+_pl,label:_pl,cat:'MA',_pod:true}:(zoneByCol[this._colKey(c.id)]||zoneByLabel[c.zone]),_pk=_pz?this.ekey(this.curLevel,_pz,'col',c.id):'',_ps=_pk?this.elemStatus(_pk):'todo',_pd=_pk?this.elemDate(_pk):'',_pr=_pc&&_ps!=='done',_pf=_ps==='done'?'#111111':_ps==='wip'?this.cssvar('--wip'):'#8a93a3';
         if(this.filterCat!=='all'&&(!_pz||(_pz.cat||'NB')!==this.filterCat))return;
