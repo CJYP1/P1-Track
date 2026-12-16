@@ -8529,7 +8529,10 @@ class Component extends DCLogic {
     /* End dates only — the map has no room for ranges. */
     const at=A.fin?(A.kind==='date'?sh(A.ae):A.ae):(A.as?((A.pct!=null?A.pct+'%':'…')):'—');
     const dl=this._psaDelay(g.pe,g.se),dt=dl==null?'':(dl>0?'  +'+dl+'d':(dl<0?'  '+dl+'d':'  0d'));
-    return [{t:(act==='slab'?'':'WALL ')+'P '+sh(g.pe),c:'#1f3a8a'},{t:'S '+sh(g.se)+dt,c:dl>0?'#c8102e':'#b45309'},{t:'A '+at,c:A.fin?'#15803d':(A.as?'#b7791f':'#6b7280')}];}
+    const L=[{t:(act==='slab'?'':'WALL ')+'P '+sh(g.pe),c:'#1f3a8a'},{t:'S '+sh(g.se)+dt,c:dl>0?'#c8102e':'#b45309'},{t:'A '+at,c:A.fin?'#15803d':(A.as?'#b7791f':'#6b7280')}];
+    /* L2 / L3 / L5: the plan (RP) date is not printed on the map for now — the dates stay in the data, the P/S/A table and the Report. */
+    return this._psaHidePLevels().indexOf(lv)>=0?L.slice(1):L;}
+  _psaHidePLevels(){return ['L2','L3','L5'];}
   _psaPanel(lv,z){
     const zmk=z.mk||z.lid;if(!this._psaZoneOk(z))return '';
     const rows=this._psaActs().map(([a,lab])=>({a,lab,g:this._psaGet(lv,zmk,a),A:this._psaActual(lv,zmk,a)}))
