@@ -669,7 +669,7 @@ class Component extends DCLogic {
       /* The drawing schedule lists some stairs on levels above their own floors (P1-ST-14/15, L1-L3, was
          listed on L4 too).  A stair is kept only on the levels inside its floor range — the register
          override first, then its own From/To. */
-      const _ord=this._floorOrd(lv),_inRange=x=>{if(typeof x==='string'||_ord==null)return true;const r=this._linksFloorRange({id:x.id},lv);if(!r)return true;return _ord>=r[0]-1e-6&&_ord<=r[1]+1e-6;};
+      const _ord=this._floorOrd(lv),_inRange=x=>{if(typeof x==='string'||_ord==null)return true;const r=this._linksFloorRange({id:x.id},lv);if(!r)return true;return _ord>=r[0]-1e-6&&(_ord<r[1]-1e-6||Math.abs(r[1]-r[0])<1e-6);};
       zones.forEach(z=>{z.stairs=(base[z.mk||z.lid]||[]).filter(_inRange).map(x=>typeof x==='string'?x:{...x});});
       this._stairZoneItems[lv]={};
     });
@@ -5757,8 +5757,8 @@ class Component extends DCLogic {
   /* L1 columns can sit in Marine's podium ledger (_marineCol, by P zone) or in a map zone.  A move
      between the two (or between P zones) is kept in elemMove like any other (L1||col||mark → target)
      and re-applied whenever the ledger or the zones are rebuilt. */
-  _rgFloorsCell(r){const esc=s=>this.esc(s),O=this.DATA.order||[],ov=this._elemRangeOv()[this._colKey(r.id)],rg=this._linksFloorRange({id:r.id},r.lv),nm=o=>O.find(l=>this._floorOrd(l)===o)||'';
-    const f=ov?ov.f:(rg?nm(rg[0]):''),t=ov?ov.t:(rg?nm(rg[1]):''),UP=Array.from({length:12},(_,i)=>'L'+(i+6)),sel=(cls,v)=>'<select class="'+cls+'" data-id="'+esc(r.id)+'" style="font:inherit;font-size:12px;padding:2px 4px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:inherit">'+'<option value="">—</option>'+(cls==='rgFlT'?O.concat(UP.filter(l=>O.indexOf(l)<0)):O).map(l=>'<option'+(l===v?' selected':'')+'>'+l+'</option>').join('')+'</select>';
+  _rgFloorsCell(r){const esc=s=>this.esc(s),O=this.DATA.order||[],ov=this._elemRangeOv()[this._colKey(r.id)],rg=this._linksFloorRange({id:r.id},r.lv),nm=o=>O.find(l=>this._floorOrd(l)===o)||(o!=null&&o>=4&&Number.isInteger(o)?'L'+(o+1):'');
+    const f=ov?ov.f:(rg?nm(rg[0]):''),t=ov?ov.t:(rg?nm(rg[1]):''),UP=Array.from({length:13},(_,i)=>'L'+(i+6)),sel=(cls,v)=>'<select class="'+cls+'" data-id="'+esc(r.id)+'" style="font:inherit;font-size:12px;padding:2px 4px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:inherit">'+'<option value="">—</option>'+(cls==='rgFlT'?O.concat(UP.filter(l=>O.indexOf(l)<0)):O).map(l=>'<option'+(l===v?' selected':'')+'>'+l+'</option>').join('')+'</select>';
     if(!this.rwsIsAdmin())return esc(f&&t?(f+' → '+t):'—');
     return '<span title="From = first level of the wall; To = the level whose underside it reaches (the levels below count it, the To level only shows it)">'+sel('rgFlF',f)+' → '+sel('rgFlT',t)+(ov?' <a href="#" class="rgFlX" data-id="'+esc(r.id)+'" title="Back to the floors from the drawing" style="font-size:11px;color:var(--faint)">↺</a>':'')+'</span>';}
   _l1SubZoneOpts(){const Z=(((this.DATA.levels.L1||{}).zones)||[]).map(z=>z.label||z.mk),S=this._subLabels();return Z.concat(S.filter(x=>Z.indexOf(x)<0));}
@@ -7937,11 +7937,16 @@ class Component extends DCLogic {
     if(name){(this.DATA.order||[]).forEach(fl=>{const L=this.DATA.levels[fl];(L&&L.zones||[]).forEach(z=>{[...(z.lifts||[]),...(z.stairs||[]),...(z.cores||[])].forEach(take);});const base=(this._baseZoneStairs||{})[fl]||{};Object.values(base).forEach(arr=>(arr||[]).forEach(take));});}
     if(lo==null){const ls=this._shapeLinks(w,lv);ls.forEach(l=>{const r=this._linkFloorRange(l);if(r){lo=(lo==null?r[0]:Math.min(lo,r[0]));hi=(hi==null?r[1]:Math.max(hi,r[1]));}});}
     const g=this._cwGroupRange(w);
-    if(lo==null)return g;                       /* nothing matched -> the main table alone */
-    if(!g)return [lo,hi];                       /* no table entry -> the members alone */
+    if(lo==null)return this._inclTop(g);                       /* nothing matched -> the main table alone */
+    if(!g)return this._inclTop([lo,hi]);                       /* no table entry -> the members alone */
     const a=Math.max(lo,g[0]),b=Math.min(hi,g[1]);
-    return (a<=b)?[a,b]:g;                      /* members clamped to the table; disjoint -> trust the table */
+    return this._inclTop((a<=b)?[a,b]:g);                      /* members clamped to the table; disjoint -> trust the table */
   }
+  /* The drawing schedule and the core-wall table write floors inclusively: "B2 – L4" means the wall is
+     built on L4 too (L4 to the underside of L5).  The app's own range is "to the underside of", so the
+     top is moved up one level: L4 is counted and clickable, L5 only shows the mark.  A range typed in
+     the register is already in the app's sense and is not moved. */
+  _inclTop(r){if(!r)return r;const O=(this.DATA.order||[]).map(l=>this._floorOrd(l)).filter(o=>o!=null).sort((x,y)=>x-y);const nx=O.find(o=>o>r[1]+1e-6);return [r[0],nx!=null?nx:r[1]+1];}
   /* True when this level is where the element tops out: the work that builds it belongs to the
      level below, so here it is only marked, not listed or clickable. */
   _shapeTopsOutHere(w,srcLv,lv){
